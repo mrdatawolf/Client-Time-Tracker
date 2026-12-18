@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { BarChart3, Download, Users, Briefcase, List, DollarSign, Pencil, Check, Clock, Timer, TrendingUp, UserCheck, FileText, ChevronDown, ChevronRight } from 'lucide-react';
+import { BarChart3, Download, Users, Briefcase, List, DollarSign, Pencil, Check, Clock, Timer, TrendingUp, UserCheck, FileText, ChevronDown, ChevronRight, PieChart } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -32,8 +32,9 @@ import {
 import { formatCurrency, formatDate, toISODate } from '@/lib/utils';
 import { isAdmin } from '@/lib/api-client';
 import { useSelectedClient } from '@/components/SelectedClientProvider';
+import SplitReport from '@/components/reports/SplitReport';
 
-type Tab = 'client' | 'tech' | 'entries' | 'balance' | 'settlement' | 'partners' | 'aged' | 'wip' | 'profitability' | 'utilization' | 'tax';
+type Tab = 'client' | 'tech' | 'entries' | 'balance' | 'settlement' | 'partners' | 'split' | 'aged' | 'wip' | 'profitability' | 'utilization' | 'tax';
 
 function ReportsPageInner() {
   const searchParams = useSearchParams();
@@ -128,7 +129,7 @@ function ReportsPageInner() {
   }, [tab, loadPartnerBreakdown]);
 
   const loadData = useCallback(async () => {
-    if (tab === 'balance' || tab === 'tax' || tab === 'partners') return;
+    if (tab === 'balance' || tab === 'tax' || tab === 'partners' || tab === 'split') return;
     if (!dateFrom || !dateTo) return;
     setLoading(true);
     try {
@@ -291,6 +292,7 @@ function ReportsPageInner() {
     { key: 'tech', label: 'By Tech', icon: Users, adminOnly: true },
     { key: 'settlement', label: 'Settlement', icon: DollarSign, adminOnly: true },
     { key: 'partners', label: 'Partners', icon: Users, adminOnly: true },
+    { key: 'split', label: 'Split', icon: PieChart, adminOnly: true },
     { key: 'aged', label: 'Aged A/R', icon: Clock, adminOnly: true },
     { key: 'wip', label: 'WIP', icon: Timer, adminOnly: true },
     { key: 'profitability', label: 'Profitability', icon: TrendingUp, adminOnly: true },
@@ -312,7 +314,7 @@ function ReportsPageInner() {
           </h1>
           <p className="text-gray-500 dark:text-gray-400 mt-1">Time and revenue analytics</p>
         </div>
-        {tab !== 'balance' && tab !== 'tax' && tab !== 'partners' && (
+        {tab !== 'balance' && tab !== 'tax' && tab !== 'partners' && tab !== 'split' && (
           <Button variant="outline" onClick={handleExport}>
             <Download className="w-4 h-4 mr-2" />
             Export CSV
@@ -321,7 +323,7 @@ function ReportsPageInner() {
       </div>
 
       {/* Filters */}
-      {tab === 'tax' ? (
+      {tab === 'split' ? null : tab === 'tax' ? (
         <div className="flex flex-wrap items-end gap-3 mb-6">
           <div className="space-y-1">
             <label className="text-xs font-medium text-gray-500 dark:text-gray-400">Tax Year</label>
@@ -405,7 +407,9 @@ function ReportsPageInner() {
       </div>
 
       {/* Content */}
-      {loading && tab !== 'balance' && tab !== 'tax' && tab !== 'partners' ? (
+      {tab === 'split' ? (
+        <SplitReport />
+      ) : loading && tab !== 'balance' && tab !== 'tax' && tab !== 'partners' ? (
         <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-8 text-center text-gray-500 dark:text-gray-400">
           Loading...
         </div>

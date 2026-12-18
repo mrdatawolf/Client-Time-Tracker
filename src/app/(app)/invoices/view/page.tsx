@@ -462,11 +462,13 @@ function InvoiceDetail() {
           <div className="text-xl font-bold text-green-600">
             {formatCurrency(invoice.status === 'sent' ? amountStillOwed : totalPaid)}
           </div>
-          {(invoice.status === 'paid' || invoice.status === 'sent') && splitData.length > 0 && (
+          {splitData.length > 0 && (
             <div className="mt-2 pt-2 border-t border-gray-100 dark:border-gray-700 space-y-1.5">
-              {invoice.status === 'sent' && (
-                <p className="text-xs text-gray-400 dark:text-gray-500 mb-1.5">Check off when paid to remove from total.</p>
-              )}
+              <p className="text-xs text-gray-400 dark:text-gray-500 mb-1.5">
+                {invoice.status === 'draft'
+                  ? 'Split — check off partners you\'ve already paid early.'
+                  : 'Split — check off when paid to remove from what\'s owed.'}
+              </p>
               {splitData.map((s) => (
                 <label
                   key={s.partnerId}
@@ -480,50 +482,12 @@ function InvoiceDetail() {
                   />
                   <span className={`flex-1 ${s.isPaidOut ? 'text-green-600 line-through' : 'text-gray-700 dark:text-gray-300'}`}>
                     {s.partnerName}
+                    <span className="text-gray-400 dark:text-gray-500 text-xs ml-1">({s.role})</span>
                   </span>
                   <span className={`font-medium ${s.isPaidOut ? 'text-green-600' : 'text-gray-900 dark:text-gray-100'}`}>
                     {formatCurrency(s.amount)}
                   </span>
                 </label>
-              ))}
-            </div>
-          )}
-        </div>
-        <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4">
-          <div className="text-sm text-gray-500 dark:text-gray-400 mb-1">
-            {invoice.status !== 'paid' && invoice.status !== 'void' ? 'Expected Split' : 'Remaining'}
-          </div>
-          {invoice.status !== 'paid' && invoice.status !== 'void' && splitData.length > 0 ? (
-            <div className="space-y-1.5">
-              {invoice.status === 'draft' && (
-                <p className="text-xs text-gray-400 dark:text-gray-500 mb-1.5">Check off partners you've already paid early.</p>
-              )}
-              {splitData.map((s) => (
-                invoice.status === 'draft' ? (
-                  <label key={s.partnerId} className="flex items-center gap-2 text-sm cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={s.isPaidOut}
-                      onChange={() => handleTogglePayout(s.partnerId)}
-                      className="rounded border-gray-300 dark:border-gray-600 text-green-600 focus:ring-green-500"
-                    />
-                    <span className={`flex-1 ${s.isPaidOut ? 'text-green-600 line-through' : 'text-gray-700 dark:text-gray-300'}`}>
-                      {s.partnerName}
-                      <span className="text-gray-400 dark:text-gray-500 text-xs ml-1">({s.role})</span>
-                    </span>
-                    <span className={`font-medium ${s.isPaidOut ? 'text-green-600' : 'text-amber-600'}`}>
-                      {formatCurrency(s.amount)}
-                    </span>
-                  </label>
-                ) : (
-                  <div key={s.partnerId} className="flex items-center justify-between text-sm">
-                    <div>
-                      <span className="text-gray-700 dark:text-gray-300">{s.partnerName}</span>
-                      <span className="text-gray-400 dark:text-gray-500 text-xs ml-1">({s.role})</span>
-                    </div>
-                    <span className="font-medium text-amber-600">{formatCurrency(s.amount)}</span>
-                  </div>
-                )
               ))}
               {partsTotal > 0 && (
                 <div className="flex items-center justify-between text-sm pt-1 border-t border-gray-100 dark:border-gray-700">
@@ -531,12 +495,20 @@ function InvoiceDetail() {
                   <span className="font-medium text-gray-500">{formatCurrency(partsTotal)}</span>
                 </div>
               )}
-            </div>
-          ) : (
-            <div className={`text-xl font-bold ${remaining > 0 ? 'text-amber-600' : 'text-gray-400'}`}>
-              {formatCurrency(remaining > 0 ? remaining : 0)}
+              {invoice.status !== 'sent' && (
+                <div className="flex items-center justify-between text-xs pt-1 border-t border-gray-100 dark:border-gray-700">
+                  <span className="text-gray-500 dark:text-gray-400">Still owed to people</span>
+                  <span className="font-semibold text-amber-600">{formatCurrency(amountStillOwed)}</span>
+                </div>
+              )}
             </div>
           )}
+        </div>
+        <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+          <div className="text-sm text-gray-500 dark:text-gray-400 mb-1">Remaining</div>
+          <div className={`text-xl font-bold ${remaining > 0 ? 'text-amber-600' : 'text-gray-400'}`}>
+            {formatCurrency(remaining > 0 ? remaining : 0)}
+          </div>
         </div>
         <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4">
           <div className="text-sm text-gray-500 dark:text-gray-400 mb-1">Dates</div>

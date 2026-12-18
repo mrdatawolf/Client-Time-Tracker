@@ -919,6 +919,19 @@ export interface PaymentsLedgerReport {
   grandTotal: string;
 }
 
+export interface SplitReportEntry {
+  id: string;
+  date: string;
+  hours: number;
+  rate: number;
+  isBilled: boolean;
+  isPaid: boolean;
+  techId: string;
+  clientId: string;
+  clientName: string;
+  holderId: string | null;
+}
+
 async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await db().rpc(fn, args);
   if (error) fail(error);
@@ -955,6 +968,49 @@ export const reports = {
       p_date_to: filters?.dateTo || null,
       p_client_id: filters?.clientId || null,
     }),
+
+  /**
+   * Raw entries for the client-side split report. Pages through results because
+   * PostgREST caps a single response (default 1000 rows).
+   */
+  splitEntries: async (filters: { dateFrom?: string; dateTo?: string; clientId?: string }): Promise<SplitReportEntry[]> => {
+    const PAGE = 1000;
+    const out: SplitReportEntry[] = [];
+    for (let offset = 0; ; offset += PAGE) {
+      let q = db().from('time_entries')
+        .select('id, date, hours, is_billed, is_paid, tech_id, client_id, client:clients(name, account_holder_id), rate_tier:rate_tiers(amount)')
+        .order('date', { ascending: true })
+        .order('id', { ascending: true })
+        .range(offset, offset + PAGE - 1);
+      if (filters.dateFrom) q = q.gte('date', filters.dateFrom);
+      if (filters.dateTo) q = q.lte('date', filters.dateTo);
+      if (filters.clientId) q = q.eq('client_id', filters.clientId);
+      const { data, error } = await q;
+      if (error) fail(error);
+      const rows = (data ?? []) as unknown as Array<{
+        id: string; date: string; hours: string | number; is_billed: boolean; is_paid: boolean;
+        tech_id: string; client_id: string;
+        client: { name: string; account_holder_id: string | null } | null;
+        rate_tier: { amount: string | number } | null;
+      }>;
+      for (const r of rows) {
+        out.push({
+          id: r.id,
+          date: r.date,
+          hours: Number(r.hours) || 0,
+          rate: Number(r.rate_tier?.amount) || 0,
+          isBilled: r.is_billed,
+          isPaid: r.is_paid,
+          techId: r.tech_id,
+          clientId: r.client_id,
+          clientName: r.client?.name ?? 'Unknown client',
+          holderId: r.client?.account_holder_id ?? null,
+        });
+      }
+      if (rows.length < PAGE) break;
+    }
+    return out;
+  },
 
   agedReceivables: () => rpc<AgedReceivablesReport>('report_aged_receivables'),
 
