@@ -887,6 +887,40 @@ begin
 end
 $fn$;
 
+-- Keep time_entries.is_paid in step with the invoice they're billed on. Every way
+-- an invoice becomes paid (payment covering the total, mark_invoice_paid, a direct
+-- status update) goes through this; reports all read te.is_paid. Leaving 'paid'
+-- (e.g. reopened/voided) clears it again.
+create or replace function public.sync_entries_paid_from_invoice()
+returns trigger
+language plpgsql security definer set search_path = public, pg_temp
+as $fn$
+begin
+  if new.status = 'paid' and old.status is distinct from 'paid' then
+    update public.time_entries
+       set is_paid = true, is_billed = true, updated_at = now()
+     where invoice_id = new.id and not is_paid;
+  elsif old.status = 'paid' and new.status is distinct from 'paid' then
+    update public.time_entries
+       set is_paid = false, updated_at = now()
+     where invoice_id = new.id and is_paid;
+  end if;
+  return new;
+end
+$fn$;
+
+drop trigger if exists invoices_sync_entries_paid on public.invoices;
+create trigger invoices_sync_entries_paid
+  after update of status on public.invoices
+  for each row execute function public.sync_entries_paid_from_invoice();
+
+-- One-time backfill (idempotent): entries on invoices that were already paid
+-- before the trigger above existed.
+update public.time_entries te
+   set is_paid = true, is_billed = true, updated_at = now()
+  from public.invoices i
+ where i.id = te.invoice_id and i.status = 'paid' and not te.is_paid;
+
 -- Toggle a partner's payout flag on an invoice.
 create or replace function public.toggle_payout_flag(p_invoice_id uuid, p_partner_id uuid)
 returns jsonb

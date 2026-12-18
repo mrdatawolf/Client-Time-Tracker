@@ -978,7 +978,7 @@ export const reports = {
     const out: SplitReportEntry[] = [];
     for (let offset = 0; ; offset += PAGE) {
       let q = db().from('time_entries')
-        .select('id, date, hours, is_billed, is_paid, tech_id, client_id, client:clients(name, account_holder_id), rate_tier:rate_tiers(amount)')
+        .select('id, date, hours, is_billed, is_paid, tech_id, client_id, client:clients(name, account_holder_id), rate_tier:rate_tiers(amount), invoice:invoices(status)')
         .order('date', { ascending: true })
         .order('id', { ascending: true })
         .range(offset, offset + PAGE - 1);
@@ -992,6 +992,7 @@ export const reports = {
         tech_id: string; client_id: string;
         client: { name: string; account_holder_id: string | null } | null;
         rate_tier: { amount: string | number } | null;
+        invoice: { status: string } | null;
       }>;
       for (const r of rows) {
         out.push({
@@ -999,8 +1000,10 @@ export const reports = {
           date: r.date,
           hours: Number(r.hours) || 0,
           rate: Number(r.rate_tier?.amount) || 0,
-          isBilled: r.is_billed,
-          isPaid: r.is_paid,
+          // An entry on a paid invoice is paid even if its own flag was never synced
+          // (databases that predate the invoices_sync_entries_paid trigger).
+          isBilled: r.is_billed || r.invoice?.status === 'paid',
+          isPaid: r.is_paid || r.invoice?.status === 'paid',
           techId: r.tech_id,
           clientId: r.client_id,
           clientName: r.client?.name ?? 'Unknown client',
